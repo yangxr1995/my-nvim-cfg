@@ -123,6 +123,11 @@ export XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir
 # 编辑器配置
 export EDITOR=nvim
 
+# 嵌套 TUI（lazygit/zellij）不会回应 nvim 启动时的终端查询，
+# 会导致白屏卡住、需 Ctrl+C 才能进入且部分插件漏加载。
+# 查询发生在读取用户配置之前，只能靠环境变量关闭。
+export NVIM_NOTTYFAST=1
+
 export PATH=${PATH}:/root/.local/bin
 
 # export PLANNOTATOR_REMOTE=1
