@@ -1,12 +1,24 @@
 -- tts.lua: local TTS, synthesis/playback handled by tools/tts_speak_rapid.py
 
 -- 默认配置
+-- Windows: 优先使用环境变量 RAPIDTTS_PYTHON，其次 PATH 中的 python
+-- Linux/WSL: 保留原来的虚拟环境路径
+local function default_python()
+    if vim.env.RAPIDTTS_PYTHON and vim.env.RAPIDTTS_PYTHON ~= "" then
+        return vim.env.RAPIDTTS_PYTHON
+    end
+    if vim.fn.has("win32") == 1 then
+        return "python"
+    end
+    return "/root/test/tts/.venv/bin/python"
+end
+
 local config = {
     -- "kokoro" (default) or "moss", see BACKENDS in tools/tts_speak_rapid.py
     backend = "kokoro",
     -- backend = "moss",
     -- python interpreter with rapidtts installed
-    python = "/root/test/tts/.venv/bin/python",
+    python = default_python(),
 }
 
 local rapid_script = vim.fn.stdpath("config") .. "/tools/tts_speak_rapid.py"
@@ -29,6 +41,10 @@ local function stop_job()
 end
 
 local function start_job(cmd, text)
+    if vim.fn.executable(cmd[1]) ~= 1 then
+        vim.notify("tts: Python not found: " .. cmd[1] .. " (set RAPIDTTS_PYTHON to a python with rapidtts installed)", vim.log.levels.WARN)
+        return
+    end
     stop_job()
     local stderr_lines = {}
     current_job = vim.fn.jobstart(cmd, {

@@ -3,9 +3,14 @@
 local M = {}
 
 local health = vim.health
+local is_win = vim.fn.has("win32") == 1
 
 local function has(bin)
   return vim.fn.executable(bin) == 1
+end
+
+local function is_root()
+  return not is_win and vim.uv.getuid() == 0
 end
 
 -- mmdc must survive being run as root (Chromium sandbox). Our wrapper at
@@ -25,7 +30,7 @@ local function check_mmdc(reports)
   end
   if is_wrapper then
     health.ok("mmdc: " .. (out:gsub("%s+$", "")) .. " (sandbox wrapper: " .. exepath .. ")")
-  elseif vim.uv.getuid() == 0 then
+  elseif is_root() then
     reports(
       "mmdc " .. (out:gsub("%s+$", "")) .. " runs WITHOUT the root sandbox wrapper",
       "Running as root, Chromium will crash on every render/lint.",
@@ -37,7 +42,7 @@ local function check_mmdc(reports)
   local pup = vim.env.HOME .. "/.config/mermaid/puppeteer.json"
   if vim.uv.fs_stat(pup) then
     health.ok("puppeteer config: " .. pup)
-  elseif vim.uv.getuid() == 0 then
+  elseif is_root() then
     reports("puppeteer config missing: " .. pup, 'Create it: {"args":["--no-sandbox","--disable-setuid-sandbox"]}')
   end
 end
@@ -79,7 +84,7 @@ M.check = function()
     health.warn(
       "chafa NOT installed",
       "Outside kitty/iTerm2, <leader>mm has no working render path without chafa",
-      "Install: apt install chafa"
+      is_win and "Install: scoop install chafa" or "Install: apt install chafa"
     )
   end
   local ok_render, render_mod = pcall(require, "mermaid.render")
@@ -90,7 +95,9 @@ M.check = function()
 
   -- Desktop image viewer chain used by <leader>mr
   vim.health.start("mermaid.nvim: image viewer (<leader>mr)")
-  if vim.env.DISPLAY or vim.env.WAYLAND_DISPLAY then
+  if is_win then
+    health.info("native Windows: PNG previews open with the default viewer via cmd.exe")
+  elseif vim.env.DISPLAY or vim.env.WAYLAND_DISPLAY then
     if has("swayimg") then
       health.ok("swayimg (WSLg desktop viewer; press r inside to reload re-renders)")
     end
@@ -103,11 +110,11 @@ M.check = function()
   else
     health.info("no DISPLAY/WAYLAND_DISPLAY; falling back to the Windows viewer")
   end
-  local cmd_exe = "/mnt/c/Windows/System32/cmd.exe"
-  if has("cmd.exe") or vim.uv.fs_stat(cmd_exe) then
-    health.ok("cmd.exe interop (Windows viewer fallback / <leader>mo browser)")
+  local cmd_exe = is_win and "cmd.exe" or "/mnt/c/Windows/System32/cmd.exe"
+  if has(cmd_exe) or (not is_win and vim.uv.fs_stat(cmd_exe)) then
+    health.ok("cmd.exe available (Windows viewer fallback / <leader>mo browser)")
   else
-    health.warn("WSL interop unavailable; <leader>mo and the Windows viewer fallback need it")
+    health.warn("cmd.exe unavailable; <leader>mo and the Windows viewer fallback need it")
   end
 
   -- md-render.nvim integration: <leader>mm inside render views maps the

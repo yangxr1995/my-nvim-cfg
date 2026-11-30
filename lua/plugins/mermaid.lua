@@ -7,6 +7,7 @@ return {
         -- ft-lazyload would never trigger since the ft is detected by us).
         config = function()
             require("mermaid").setup()
+            local is_win = vim.fn.has("win32") == 1
 
             -- Open the live preview in the Windows browser (this setup runs
             -- in WSL): preview() starts the server (0.0.0.0, reachable as
@@ -22,7 +23,7 @@ return {
                 end
                 local url = "http://localhost:" .. port
                 vim.fn.setreg("+", url)
-                local openers = {
+                local openers = is_win and { "cmd.exe" } or {
                     "/mnt/c/Windows/System32/cmd.exe",
                     "wslview",
                 }
@@ -36,6 +37,10 @@ return {
                         vim.notify("Mermaid: browser preview " .. url, vim.log.levels.INFO)
                         return
                     end
+                end
+                if vim.ui.open and pcall(vim.ui.open, url) then
+                    vim.notify("Mermaid: browser preview " .. url, vim.log.levels.INFO)
+                    return
                 end
                 vim.notify("Mermaid: open " .. url .. " manually (URL copied)", vim.log.levels.WARN)
             end
@@ -112,27 +117,35 @@ return {
                     return { ok = false, error = "mmdc failed: " .. (out or ""):sub(1, 200) }
                 end
 
-                if vim.env.DISPLAY or vim.env.WAYLAND_DISPLAY then
-                    if vim.fn.executable("swayimg") == 1 then
-                        vim.fn.jobstart({ "swayimg", png }, { detach = true })
-                        return { ok = true, method = "swayimg" }
-                    end
-                    if vim.fn.executable("feh") == 1 then
-                        vim.fn.jobstart({ "feh", "--reload", "2", png }, { detach = true })
-                        return { ok = true, method = "feh" }
-                    end
-                end
-                local cmd_exe = "/mnt/c/Windows/System32/cmd.exe"
-                if vim.fn.executable(cmd_exe) == 1 then
-                    local winpath = vim.fn.system({ "wslpath", "-w", png }):gsub("%s+$", "")
-                    vim.fn.system({ cmd_exe, "/c", "start", "", winpath })
+                if is_win then
+                    -- Native Windows: open the PNG with the default viewer.
+                    vim.fn.system({ "cmd.exe", "/c", "start", "", png })
                     if vim.v.shell_error == 0 then
                         return { ok = true, method = "windows viewer" }
+                    end
+                else
+                    if vim.env.DISPLAY or vim.env.WAYLAND_DISPLAY then
+                        if vim.fn.executable("swayimg") == 1 then
+                            vim.fn.jobstart({ "swayimg", png }, { detach = true })
+                            return { ok = true, method = "swayimg" }
+                        end
+                        if vim.fn.executable("feh") == 1 then
+                            vim.fn.jobstart({ "feh", "--reload", "2", png }, { detach = true })
+                            return { ok = true, method = "feh" }
+                        end
+                    end
+                    local cmd_exe = "/mnt/c/Windows/System32/cmd.exe"
+                    if vim.fn.executable(cmd_exe) == 1 then
+                        local winpath = vim.fn.system({ "wslpath", "-w", png }):gsub("%s+$", "")
+                        vim.fn.system({ cmd_exe, "/c", "start", "", winpath })
+                        if vim.v.shell_error == 0 then
+                            return { ok = true, method = "windows viewer" }
+                        end
                     end
                 end
                 return {
                     ok = false,
-                    error = "No image viewer (install swayimg/feh / enable WSL interop); PNG kept at " .. png,
+                    error = "No image viewer (install chafa / a Windows viewer / WSL interop); PNG kept at " .. png,
                 }
             end
 
