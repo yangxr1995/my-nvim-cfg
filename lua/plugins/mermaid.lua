@@ -105,10 +105,19 @@ return {
                     return res
                 end
                 local png = cache_dir .. "/render.png"
+                -- mmdc 由 ~/.local/bin 的 root 安全 wrapper 暴露(注入
+                -- no-sandbox puppeteer 配置),该目录常不在 nvim 继承的
+                -- PATH 中;显式解析,避免 vim.fn.system 对裸 "mmdc" 抛
+                -- E475 "not executable"。
+                local mmdc = vim.fn.executable("mmdc") == 1 and "mmdc"
+                    or vim.env.HOME .. "/.local/bin/mmdc"
+                if vim.fn.executable(mmdc) ~= 1 then
+                    return { ok = false, error = "mmdc not found (npm i -g @mermaid-js/mermaid-cli)" }
+                end
                 local input = os.tmpname() .. ".mmd"
                 vim.fn.writefile(vim.split(content, "\n", { plain = true }), input)
                 local out = vim.fn.system({
-                    "mmdc", "-i", input, "-o", png,
+                    mmdc, "-i", input, "-o", png,
                     "--backgroundColor", "#1e1e2e", "-c", theme_file, "--scale", "2",
                 })
                 local code = vim.v.shell_error
