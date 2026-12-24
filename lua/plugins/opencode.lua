@@ -149,7 +149,15 @@ return {
   config = function()
     ---@type opencode.Opts
     vim.g.opencode_opts = {
-      -- 你的配置（如有）— 参见 `lua/opencode/config.lua`，或对类型/字段使用 "goto definition"。
+      events = {
+        -- 权限请求只在 OpenCode TUI 中确认：
+        -- nvim 与 TUI 是同一服务的两个客户端，双端都会弹审批框；
+        -- 在 TUI 已授权后，nvim 残留的旧弹窗再点确认会 404（PermissionNotFoundError）。
+        -- 关闭 nvim 端权限询问，避免重复弹窗。
+        permissions = {
+          enabled = false,
+        },
+      },
     }
 
     -- `opts.events.reload` 所必需。
