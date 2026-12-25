@@ -62,3 +62,8 @@ end
 vim.keymap.set("n", "<leader>cl", cursor_line_highlight, { desc = "获取当前行" })
 vim.keymap.set("n", "<leader>cc", ":match None<CR>", { desc = "取消高亮" })
 
+-- 中文翻译查看光标处函数手册（优先 LSP hover，回退 man 手册）
+vim.keymap.set("n", "gK", function()
+  require("hover_translate").hover()
+end, { desc = "中文翻译查看函数手册" })
+
