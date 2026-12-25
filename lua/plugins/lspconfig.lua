@@ -61,15 +61,13 @@ return {
             end,
         })
 
-        local diag_enabled = true
+        -- 一键开关诊断显示。用 vim.diagnostic.enable 而不是 vim.diagnostic.config：
+        -- config 是浅合并，传 signs = true 会把上面的自定义图标整表覆盖成默认符号，
+        -- 关一次再开就永久丢了图标。
         vim.keymap.set('n', '<leader>td', function()
-            diag_enabled = not diag_enabled
-            vim.diagnostic.config {
-                underline = diag_enabled,
-                virtual_text = diag_enabled,
-                signs = diag_enabled,
-                update_in_insert = diag_enabled,
-            }
+            local enable = not vim.diagnostic.is_enabled()
+            vim.diagnostic.enable(enable)
+            vim.notify('LSP 诊断显示: ' .. (enable and '开' or '关'))
         end, { desc = 'LSP: 切换诊断显示' })
 
         -- LspAttach 回调
