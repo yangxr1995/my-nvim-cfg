@@ -1,23 +1,41 @@
-local function deepseek_adapter(name, model, can_reason)
+local OPENDESIGN_BASE_URL = "https://amr-link.open-design.ai/v1"
+local OPENDESIGN_MODEL = "deepseek-v4.1-flash"
+
+local function opendesign_adapter(model)
     return function()
-        return require("codecompanion.adapters").extend("deepseek", {
-            name = name,
-            url = "https://api.deepseek.com/chat/completions",
+        return require("codecompanion.adapters").extend("openai_compatible", {
+            name = "opendesign",
+            formatted_name = "OpenDesign",
+            roles = {
+                llm = "assistant",
+                user = "user",
+                tool = "tool",
+            },
             env = {
+                url = OPENDESIGN_BASE_URL,
                 api_key = function()
-                    return os.getenv("DEEPSEEK_API_KEY")
+                    return os.getenv("OPENDESIGN_API_KEY")
+                end,
+                chat_url = "/chat/completions",
+                models_endpoint = "/models",
+            },
+            handlers = {
+                parse_message_meta = function(self, data)
+                    local extra = data.extra
+                    local reasoning_content = extra and (extra.reasoning_content or extra.reasoning)
+                    if reasoning_content then
+                        data.output.reasoning = { content = reasoning_content }
+                        if data.output.content == "" then
+                            data.output.content = nil
+                        end
+                    end
+                    return data
                 end,
             },
             schema = {
                 model = {
                     default = model,
-                    choices = {
-                        [model] = { opts = { can_reason = false }},
-                    }
                 },
-                think = {
-                    default = false,
-                }
             },
         })
     end
@@ -35,10 +53,10 @@ local function get_visual_selection()
     return text
 end
 
-local function call_deepseek_translate(text, target_lang, window_title)
-    local api_key = os.getenv("DEEPSEEK_API_KEY")
+local function call_opendesign_translate(text, target_lang, window_title)
+    local api_key = os.getenv("OPENDESIGN_API_KEY")
     if not api_key or api_key == '' then
-        print("DEEPSEEK_API_KEY 未设置")
+        print("OPENDESIGN_API_KEY 未设置")
         return
     end
 
@@ -50,7 +68,7 @@ local function call_deepseek_translate(text, target_lang, window_title)
     end
 
     local payload = vim.json.encode({
-        model = "deepseek-flash",
+        model = OPENDESIGN_MODEL,
         messages = { { role = "user", content = prompt } },
         stream = false,
     })
@@ -60,7 +78,7 @@ local function call_deepseek_translate(text, target_lang, window_title)
         "-H", "Content-Type: application/json",
         "-H", "Authorization: Bearer " .. api_key,
         "-d", payload,
-        "https://api.deepseek.com/chat/completions",
+        OPENDESIGN_BASE_URL .. "/chat/completions",
     })
     if vim.v.shell_error ~= 0 then
         print("翻译请求失败: " .. result)
@@ -103,13 +121,13 @@ end
 local function translate_to_chinese()
     local text = get_visual_selection()
     if not text or text == '' then return end
-    call_deepseek_translate(text, "zh", "翻译结果")
+    call_opendesign_translate(text, "zh", "翻译结果")
 end
 
 local function translate_to_english()
     local text = get_visual_selection()
     if not text or text == '' then return end
-    call_deepseek_translate(text, "en", "Translation")
+    call_opendesign_translate(text, "en", "Translation")
 end
 
 return {
@@ -144,12 +162,8 @@ return {
             },
             adapters = {
                 http = {
-                    deepseek_v4f = deepseek_adapter("deepseek", "deepseek-flash", false),
+                    opendesign = opendesign_adapter(OPENDESIGN_MODEL),
                 },
-            },
-            strategies = {
-                chat = { adapter = "deepseek_v4f" },
-                inline = { adapter = "deepseek_v4f" },
             },
             display = {
                 chat = {
@@ -171,7 +185,11 @@ return {
                 },
             },
             interactions = {
+                chat = {
+                    adapter = "opendesign",
+                },
                 inline = {
+                    adapter = "opendesign",
                     keymaps = {
                         accept_change = {
                             modes = { n = "gda" },
