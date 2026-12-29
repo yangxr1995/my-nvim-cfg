@@ -24,7 +24,7 @@ return {
         vim.keymap.set("n", "<leader>h", vim.lsp.buf.hover, { desc = "显示提示文档" })
         vim.keymap.set("n", "gd", vim.lsp.buf.definition, { desc = "跳转到定义" })
         vim.keymap.set('n', 'gD', vim.lsp.buf.declaration, { desc = "跳转到声明" })
-        vim.keymap.set("n", "go", vim.lsp.buf.type_definition, { desc = "跳转到类型定义" })
+        -- `go` 已分配给 lua/plugins/agy.lua（opencode/agy 位置引用 operator）；类型定义可直接使用 Neovim 内置 `grt`
         vim.keymap.set("n", "grr", vim.lsp.buf.references, { desc = "跳转到引用" })
         vim.keymap.set("n", "<leader>rn", vim.lsp.buf.rename, { desc = "变量重命名" })
         vim.keymap.set("n", "<leader>aw", vim.lsp.buf.code_action, { desc = "打开修复建议" })
