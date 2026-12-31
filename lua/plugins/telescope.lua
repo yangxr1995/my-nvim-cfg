@@ -1,3 +1,14 @@
+local md_render_previewer_cache
+local function get_md_render_previewer()
+    if not md_render_previewer_cache then
+        local ok, mod = pcall(require, "md-render.telescope")
+        if ok then
+            md_render_previewer_cache = mod.previewer()
+        end
+    end
+    return md_render_previewer_cache
+end
+
 local live_grep_c = function()
     require("telescope.builtin").live_grep({
         additional_args = { "-g", "*.{c,h,cc,cpp,hpp}" },
@@ -34,6 +45,7 @@ local function find_files_with_config()
 
     require("telescope.builtin").find_files({
         search_dirs = search_dirs,
+        previewer = get_md_render_previewer(),
     })
 end
 
@@ -70,7 +82,7 @@ return {
         { "rra", function() require("telescope.builtin").live_grep() end,                           desc = "live grep" },
         { "rrc", live_grep_c,                                                                       desc = "live grep C/Cpp" },
         { "rrg", live_grep_gtags,                                                                   desc = "live grep gtags" },
-        { "rfa", function() require("telescope.builtin").find_files() end,                           desc = "find files all" },
+        { "rfa", function() require("telescope.builtin").find_files({ previewer = get_md_render_previewer() }) end, desc = "find files all" },
         { "rff", find_files_with_config,                                                            desc = "find files with filter" },
         { "rs",  function() require("telescope.builtin").lsp_dynamic_workspace_symbols() end,        desc = "find lsp symbols" },
     },
@@ -170,5 +182,6 @@ return {
 
         telescope.load_extension("media_files")
         telescope.load_extension("fzf")
+        pcall(telescope.load_extension, "md_render")
     end,
 }
